@@ -46,21 +46,23 @@ impl FooterUpdater {
 
         let file_size = file.metadata()?.len();
         let footer_len_start = file_size - magic_len - 8; // 8 bytes for footer length
-        file.seek(std::io::SeekFrom::Start(footer_len_start))?;
+        file.seek(std::io::SeekFrom::Start(footer_len_start))
+            .unwrap();
         let footer_len = file.read_u64::<LE>()?;
         let footer_start = footer_len_start - footer_len;
-        file.seek(std::io::SeekFrom::Start(footer_start))?;
+        file.seek(std::io::SeekFrom::Start(footer_start)).unwrap();
         let mut footer_bytes = vec![0u8; footer_len as usize];
-        file.read_exact(&mut footer_bytes)?;
+        file.read_exact(&mut footer_bytes).unwrap();
         let store: &ArchivedStore<Footer> = unsafe { rkyv::access_unchecked(&footer_bytes) };
 
         let archived_footer = store.read();
-        let footer =
-            rkyv::deserialize::<_, rancor::Error>(archived_footer.as_ref()).map_err(|e| {
+        let footer = rkyv::deserialize::<_, rancor::Error>(archived_footer.as_ref())
+            .map_err(|e| {
                 crate::error::BBFError::Reading(
                     format!("Failed to deserialize footer: {}", e).into(),
                 )
-            })?;
+            })
+            .unwrap();
 
         Ok(Self {
             file,
@@ -86,8 +88,7 @@ impl FooterUpdater {
     }
 
     pub fn save(mut self) -> Result<(), crate::error::BBFError> {
-        self.file
-            .seek(std::io::SeekFrom::Start(self.footer_position))?;
+        self.file.seek(std::io::SeekFrom::End(0))?;
         let footer_bytes = rkyv::to_bytes::<rancor::Error>(&Store::new(
             self.footer,
             Some(crate::array::compression::Compression::ZStd {
@@ -100,7 +101,8 @@ impl FooterUpdater {
         })?;
         self.file.write_all(&footer_bytes)?;
         // Write footer length
-        self.file.write_u64::<LE>(footer_bytes.len() as u64)?;
+        let footer_length_bytes = (footer_bytes.len() as u64).to_le_bytes();
+        self.file.write_all(&footer_length_bytes)?;
         // Write magic bytes at the end
         self.file.write_all(crate::consts::MAGIC_BYTES)?;
         self.file.flush()?;
