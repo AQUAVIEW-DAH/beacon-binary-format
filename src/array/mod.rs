@@ -307,6 +307,26 @@ impl ArrayBuffer {
                     })
                 }
             },
+            ::arrow::datatypes::DataType::LargeUtf8 => {
+                // BBF stores i32-offset strings only. Cast i64-offset
+                // LargeUtf8 (polars 1.x default) to Utf8 first; this errors
+                // loudly if any single string exceeds i32::MAX (~2GB),
+                // which isn't realistic for typical NetCDF/Parquet input.
+                let cast = ::arrow::compute::cast(
+                    &array,
+                    &::arrow::datatypes::DataType::Utf8,
+                )
+                .map_err(|e| format!("Failed to cast LargeUtf8 to Utf8: {}", e))?;
+                return Self::try_from_arrow(cast);
+            }
+            ::arrow::datatypes::DataType::LargeBinary => {
+                let cast = ::arrow::compute::cast(
+                    &array,
+                    &::arrow::datatypes::DataType::Binary,
+                )
+                .map_err(|e| format!("Failed to cast LargeBinary to Binary: {}", e))?;
+                return Self::try_from_arrow(cast);
+            }
             ::arrow::datatypes::DataType::Utf8 => {
                 let utf8_array = array.as_string::<i32>();
                 let buffer = utf8_array.values().as_slice().to_vec();

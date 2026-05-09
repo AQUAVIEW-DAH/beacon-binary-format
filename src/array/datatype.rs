@@ -74,7 +74,9 @@ impl DataType {
                 DataType::TimestampNanoseconds
             }
             arrow::datatypes::DataType::Utf8 => DataType::String,
+            arrow::datatypes::DataType::LargeUtf8 => DataType::String,
             arrow::datatypes::DataType::Binary => DataType::Binary,
+            arrow::datatypes::DataType::LargeBinary => DataType::Binary,
             arrow::datatypes::DataType::RunEndEncoded(_, values_field) => {
                 Self::from_arrow(values_field.data_type().clone())
             }
